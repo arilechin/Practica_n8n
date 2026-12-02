@@ -1,0 +1,357 @@
+{
+  "name": "SnackCheck",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "753f5ef0-3fb7-4087-affc-963766b04869",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -192,
+        64
+      ],
+      "id": "bae407e2-2cd0-42c8-a40c-4f8bef738c8e",
+      "name": "Webhook",
+      "webhookId": "753f5ef0-3fb7-4087-affc-963766b04869"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst raw = item.body ? item.body.barcode : undefined;\nconst barcode = raw === undefined || raw === null ? '' : String(raw).trim();\nconst soloDigitos = barcode.length > 0 && barcode.split('').every(c => c >= '0' && c <= '9');\nconst barcodeValid = soloDigitos && barcode.length >= 8 && barcode.length <= 14;\nreturn [{ json: { ...item, barcode, barcodeValid } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16,
+        64
+      ],
+      "id": "8ca86a2c-53c0-49a2-a9b9-0f00b1f9cb94",
+      "name": "Code - Validar Código de Barras"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.barcodeValid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        192,
+        64
+      ],
+      "id": "1bac85ab-f578-433b-b000-f6368201830f",
+      "name": "IF - Código Válido"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"error\":\"Código de barras inválido\"}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        432,
+        272
+      ],
+      "id": "8da7cd10-b1c2-4ce0-ace2-e0818477ac05",
+      "name": "Respond - Código Inválido"
+    },
+    {
+      "parameters": {
+        "url": "=https://world.openfoodfacts.org/api/v2/product/{{ $json.barcode }}.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "product_name,brands,nutriscore_grade,nutriments"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "SnackCheck/1.0"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        432,
+        64
+      ],
+      "id": "e0d070b8-b2cc-4f4a-a656-bc930f6ad7e4",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": 1,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        688,
+        64
+      ],
+      "id": "c399abb8-09ba-40f8-b12e-d65e2410be9c",
+      "name": "IF - Producto Encontrado"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\"status\":0,\"veredicto\":\"producto no encontrado\"}",
+        "options": {
+          "responseCode": 404
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        928,
+        272
+      ],
+      "id": "0eeaebd8-fa4c-4faa-a304-42d6d7b4eaa3",
+      "name": "Respond - Producto No Encontrado"
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $input.first().json.product || {};\nconst n = p.nutriments || {};\nconst azucar = n.sugars_100g;\nconst sal = n.salt_100g;\nconst grasa = n.fat_100g;\nconst kcal = n['energy-kcal_100g'];\nif (![azucar, sal, grasa].every(v => typeof v === 'number' && !Number.isNaN(v))) {\n  return [{ json: { producto: p.product_name, marca: p.brands, veredicto: 'datos insuficientes' } }];\n}\nconst nivelAzucar = azucar < 5 ? 'bajo' : azucar <= 22.5 ? 'medio' : 'alto';\nconst altos = (azucar > 22.5 ? 1 : 0) + (sal > 1.5 ? 1 : 0) + (grasa > 17.5 ? 1 : 0);\nconst orden = ['saludable', 'moderado', 'no saludable'];\nconst lecturaSemaforo = orden[altos === 0 ? 0 : altos === 1 ? 1 : 2];\nconst grado = (p.nutriscore_grade || '').toLowerCase();\nlet lecturaNutri = null;\nif (['a', 'b'].includes(grado)) lecturaNutri = 'saludable';\nelse if (grado === 'c') lecturaNutri = 'moderado';\nelse if (['d', 'e'].includes(grado)) lecturaNutri = 'no saludable';\nconst veredicto = lecturaNutri ? orden[Math.max(orden.indexOf(lecturaSemaforo), orden.indexOf(lecturaNutri))] : lecturaSemaforo;\nreturn [{ json: { producto: p.product_name, marca: p.brands, azucar, sal, grasa, kcal, nivelAzucar, nutriscore: grado || 'desconocido', altos, lecturaSemaforo, lecturaNutri, veredicto } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        928,
+        64
+      ],
+      "id": "00e52ee4-9c49-4ed1-aa83-315835043bfa",
+      "name": "Code - Clasificar Producto"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{  { ...$('Code - Clasificar Producto').item.json, mensaje: $json.text } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1536,
+        64
+      ],
+      "id": "4da5d0ba-aa95-49b5-8a5f-c74d4d309b94",
+      "name": "Respond - Enviar Veredicto"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Eres un asistente de nutrición amable. Redacta en español un mensaje breve (máximo 2 frases) para el usuario sobre este producto. Usa SOLO estos datos, no inventes nada. Empieza indicando el veredicto. Producto: {{ $json.producto }}. Marca: {{ $json.marca }}. Azúcar por 100 g: {{ $json.azucar }} g. Sal: {{ $json.sal }} g. Grasa: {{ $json.grasa }} g. Nutri-Score: {{ $json.nutriscore }}. Veredicto: {{ $json.veredicto }}.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1152,
+        64
+      ],
+      "id": "2c60e94f-c5c2-4998-8bb6-f6be6cf447d5",
+      "name": "LLM - Redactar Mensaje"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1088,
+        272
+      ],
+      "id": "5861bb0c-40f5-4159-b8c3-8fb921d21598",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "MpFAXAQ5vGK4IhPq",
+          "name": "Groq account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code - Validar Código de Barras",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Validar Código de Barras": {
+      "main": [
+        [
+          {
+            "node": "IF - Código Válido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Código Válido": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond - Código Inválido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "IF - Producto Encontrado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Producto Encontrado": {
+      "main": [
+        [
+          {
+            "node": "Code - Clasificar Producto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond - Producto No Encontrado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Clasificar Producto": {
+      "main": [
+        [
+          {
+            "node": "LLM - Redactar Mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM - Redactar Mensaje": {
+      "main": [
+        [
+          {
+            "node": "Respond - Enviar Veredicto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "LLM - Redactar Mensaje",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8893de09-1434-4d0f-96b1-02235a8140b9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4810e7d8c61c2e2a49afd5a27f269d6aef44f97c743be61abbe2c5d33fe17940"
+  },
+  "nodeGroups": [],
+  "id": "OxRP2kQueojXJpeA",
+  "tags": []
+}
