@@ -98,22 +98,4 @@ El semáforo daría "saludable" (azúcar 10.9 g, sal 0, grasa 0), pero el Nutri-
 | Código inválido | 400 | `{"error":"Código de barras inválido"}` |
 | Producto no encontrado | 404 | JSON de error del nodo `Respond - Producto No Encontrado` |
 
-## Pruebas
 
-Ver [`TEST_LOG.md`](TEST_LOG.md). Hay casos ejecutados y casos **pendientes**.
-
-## Limitaciones
-
-- Webhook solo en modo prueba; falta publicar el workflow.
-- Los datos dependen de Open Food Facts: si faltan nutrientes, el resultado es `datos insuficientes`.
-- Casos pendientes de probar: código no encontrado, código vacío y 15 dígitos (ver `TEST_LOG.md`).
-
-## Archivos de esta entrega
-
-| Archivo | Contenido |
-|---|---|
-| `README.md` | Este documento |
-| `TEST_LOG.md` | Registro de pruebas |
-| `CHANGELOG.md` | Historial de cambios |
-| `diagrama_flujo.png` / `.mmd` | Diagrama del flujo (imagen y fuente) |
-| `SnackCheck_workflow_final.json` | Workflow exportado de n8n |
