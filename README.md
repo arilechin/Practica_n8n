@@ -10,13 +10,9 @@ Recibe el código de barras de un snack, busca el producto en [Open Food Facts](
 
 **Importante:** la IA solo redacta el mensaje (máximo 2 frases). **Nunca decide el veredicto**: lo decide el nodo de código con la regla de abajo.
 
-## Diagrama del flujo
-
-![Diagrama del flujo](diagrama_flujo.png)
-
-(Fuente editable: `diagrama_flujo.mmd`, formato Mermaid.)
 
 ## Cómo funciona, paso a paso
+Link n8n: (https://arilechin1955.app.n8n.cloud/workflow/OxRP2kQueojXJpeA)
 
 | # | Nodo | Qué hace |
 |---|---|---|
